@@ -1,0 +1,92 @@
+# The settings the final run uses (scripts/run.sh): per method, stream order and held-out
+# benchmark, what differs from the method's defaults (config/config.yaml). These are the
+# paper's (Tables 2 and 3), selected by leave-one-benchmark-out on the training splits;
+# scripts/sweep.sh writes a new file of this form to out/sweep/selected.yaml.
+
+ours:
+  tracklet:
+    duke_video: {tau_assign: 0.8, split_min_size: 2}
+    market1501: {tau_assign: 0.75}
+    mars: {tau_assign: 0.75, split_min_size: 2}
+  random:
+    duke_video: {tau_assign: 0.8, split_min_size: 2}
+    market1501: {tau_assign: 0.75, split_min_size: 2}
+    mars: {tau_assign: 0.75, split_min_size: 2}
+self_adaptive:
+  tracklet:
+    duke_video: {tau: 2.0, epsilon: 0.85, alpha: 0.2}
+    market1501: {tau: 2.0, epsilon: 0.85, l: 3, dbscan_min_samples: 3}
+    mars: {tau: 3.0, epsilon: 0.8, upsilon: 0.05}
+  random:
+    duke_video: {upsilon: 0.05, tau: 2.0, epsilon: 0.8}
+    market1501: {upsilon: 0.05, tau: 2.0, epsilon: 0.8}
+    mars: {upsilon: 0.05, tau: 3.0, epsilon: 0.8}
+running_mean:
+  tracklet:
+    duke_video: {tau_assign: 0.75}
+    market1501: {tau_assign: 0.65}
+    mars: {tau_assign: 0.75}
+  random:
+    duke_video: {tau_assign: 0.75}
+    market1501: {tau_assign: 0.65}
+    mars: {tau_assign: 0.75}
+exemplar_set:
+  tracklet:
+    duke_video: {tau_assign: 0.8, buffer_k: 20}
+    market1501: {tau_assign: 0.75}
+    mars: {tau_assign: 0.75, buffer_k: 5}
+  random:
+    duke_video: {tau_assign: 0.8}
+    market1501: {tau_assign: 0.7}
+    mars: {tau_assign: 0.75}
+multi_prototype:
+  tracklet:
+    duke_video: {tau_assign: 0.8, tau_spawn: 0.1}
+    market1501: {tau_assign: 0.7, tau_spawn: 0.1}
+    mars: {tau_assign: 0.75, tau_spawn: 0.1}
+  random:
+    duke_video: {tau_assign: 0.75, tau_spawn: 0.4, eta_max: 0.1}
+    market1501: {tau_assign: 0.65, tau_spawn: 0.1, eta_max: 0.1}
+    mars: {tau_assign: 0.75, tau_spawn: 0.2, eta_max: 0.1}
+ema_template:
+  tracklet:
+    duke_video: {tau_assign: 0.8, ema_alpha: 0.7}
+    market1501: {tau_assign: 0.75}
+    mars: {tau_assign: 0.75, ema_alpha: 0.5}
+  random:
+    duke_video: {tau_assign: 0.75}
+    market1501: {tau_assign: 0.65}
+    mars: {tau_assign: 0.75}
+last_k_mean:
+  tracklet:
+    duke_video: {tau_assign: 0.75, buffer_k: 200}
+    market1501: {tau_assign: 0.65, buffer_k: 200}
+    mars: {tau_assign: 0.75, buffer_k: 10}
+  random:
+    duke_video: {tau_assign: 0.75, buffer_k: 200}
+    market1501: {tau_assign: 0.65, buffer_k: 200}
+    mars: {tau_assign: 0.75, buffer_k: 200}
+all_observations:
+  tracklet:
+    duke_video: {tau_assign: 0.8}
+    market1501: {tau_assign: 0.8}
+    mars: {tau_assign: 0.8}
+  random:
+    duke_video: {tau_assign: 0.8}
+    market1501: {tau_assign: 0.8}
+    mars: {tau_assign: 0.8}
+ours_no_ltm:
+  tracklet:
+    duke_video: {tau_assign: 0.8}
+    market1501: {tau_assign: 0.7}
+    mars: {tau_assign: 0.8}
+ours_no_stm:
+  tracklet:
+    duke_video: {tau_assign: 0.75}
+    market1501: {tau_assign: 0.75}
+    mars: {tau_assign: 0.7, split_min_size: 2}
+ours_no_split:
+  tracklet:
+    duke_video: {tau_assign: 0.8}
+    market1501: {tau_assign: 0.75}
+    mars: {tau_assign: 0.75}

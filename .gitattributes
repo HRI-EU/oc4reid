@@ -1,0 +1,17 @@
+# Text is LF in the index and in the working copy, on every platform. This overrides a global
+# core.autocrlf=true, which would otherwise check text out as CRLF and warn on every commit.
+* text=auto eol=lf
+
+# Binary fixtures and generated artefacts: never normalised, never diffed as text.
+*.npy   binary
+*.wav   binary
+*.mp3   binary
+*.jpg   binary
+*.jpeg  binary
+*.png   binary
+*.pdf   binary
+*.pptx  binary
+
+# EPS figures are PostScript text, kept byte for byte (no end-of-line conversion: their DSC
+# comments may count bytes), still diffed as text.
+*.eps   -text

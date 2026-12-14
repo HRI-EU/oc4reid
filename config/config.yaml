@@ -1,0 +1,150 @@
+# The configuration of every step (scripts/*.sh, `oc4reid <command>`). Layering, lowest
+# first: this file, --config PATH, --set DOTTED.KEY=VALUE (e.g. --set experiment.quick=true).
+# Relative paths are relative to the repository root.
+#
+#   config/config.yaml    paths, benchmarks, methods, what to run   (this file)
+#   config/sweep.yaml     the parameter grids of the sweep, per method and order
+#   config/selected.yaml  the settings the final run uses (the paper's; `select` writes new ones)
+
+paths:
+  benchmarks: data/benchmarks         # the raw benchmarks (download.sh)
+  models: data/models                 # OsNet weights, torch hub cache (download.sh)
+  features: data/features             # per-frame descriptors (download.sh extracts them)
+  out: out                            # results, tables and figures (sweep.sh, run.sh)
+
+# What the sweep and the final run cover. Each list can be cut down here or on the command line
+# (scripts/sweep.sh --methods ours,running_mean --benchmarks market1501 --orders tracklet).
+experiment:
+  methods: [ours, self_adaptive, running_mean, exemplar_set, multi_prototype, ema_template,
+            last_k_mean, all_observations, ours_no_ltm, ours_no_stm, ours_no_split]
+  benchmarks: [duke_video, market1501, mars]
+  orders: [tracklet, random]          # tracklet: one tracklet after another; random: single frames
+  seeds: [0, 1, 2]                    # stream orders of the final run (the sweep uses seed 0)
+  workers: 2                          # runs in parallel (each single-threaded, up to 7 GB)
+  quick: false                        # true: about `quick_tracklets` tracklets per split (every
+                                      # k-th, sorted); results in out/quick/
+  quick_tracklets: 100
+
+# The benchmarks: where each lies, its splits, the images per split (download.sh checks them),
+# how its images form tracklets, the person ids fed to the methods but left out of every score
+# (junk), and the published method values that depend on the benchmark (`method_defaults`).
+datasets:
+  duke_video:
+    name: DukeMTMC-VideoReID
+    kind: video
+    root: data/benchmarks/DukeMTMC-VideoReID
+    splits: {train: train, test: gallery}
+    images: {train: 369656, test: 445764}
+    layout: dirs                      # <split>/<person>/<tracklet>/*.jpg
+    junk: []
+  market1501:
+    name: Market-1501-v15.09.15
+    kind: image
+    root: data/benchmarks/Market-1501-v15.09.15
+    splits: {train: bounding_box_train, test: bounding_box_test}
+    images: {train: 12936, test: 19732}
+    layout: flat                      # pseudo-tracklets: person + camera + sequence, frame order
+    junk: ["-1", "0000"]              # distractors and junk detections (test split)
+    method_defaults:
+      # the self-adaptive gallery's minimum evidence on an image benchmark: l = the lower quartile
+      # of images per person on the train split (9), DBSCAN min samples = min(5, l)
+      self_adaptive: {l: 9, dbscan_min_samples: 5}
+  mars:
+    name: Mars
+    kind: video
+    root: data/benchmarks/Mars
+    splits: {train: bbox_train, test: bbox_test}
+    images: {train: 509914, test: 681089}
+    layout: mars                      # <split>/<person>/<person>C<cam>T<tracklet>F<frame>.jpg
+    junk: ["00-1", "0000"]
+
+# The methods compared (paper, Table 2 and 3). `impl`: the implementation in
+# src/oc4reid/methods/; `defaults`: its settings unless the grid or the selection sets them
+# `label`: its name in tables and figures.
+methods:
+  ours:
+    impl: ours
+    label: ours
+    defaults: {consolidate_every: 5000, split_min_size: 6, split_variance_threshold: 0.05}
+  self_adaptive:                      # Casao et al. 2023, its published parameters
+    impl: self_adaptive
+    label: self-adaptive
+    defaults: {}
+  running_mean:                       # after COFC
+    impl: centroid
+    label: running mean
+    defaults: {mode: mean}
+  exemplar_set:                       # after DeepSORT
+    impl: exemplar
+    label: exemplar set
+    defaults: {buffer_k: 50}
+  multi_prototype:                    # after HMP
+    impl: multi_prototype
+    label: multi-prototype
+    defaults: {}
+  ema_template:                       # after JDE / StrongSORT
+    impl: centroid
+    label: EMA template
+    defaults: {mode: ema, ema_alpha: 0.9}
+  last_k_mean:                        # after MICRO-TRACK
+    impl: centroid
+    label: last-$K$ mean
+    defaults: {mode: buffer, buffer_k: 50}
+  all_observations:                   # reference: ours without consolidation
+    impl: ours
+    label: all observations (reference)
+    defaults: {consolidate_every: 100000000, split_min_size: 6}
+  ours_no_ltm:                        # ablation: match only the observations of the window
+    impl: ours
+    label: only observations (no LTM)
+    defaults: {consolidate_every: 5000, split_min_size: 6, match_rows: obs}
+    orders: [tracklet]
+  ours_no_stm:                        # ablation: match only one medoid per cluster
+    impl: ours
+    label: only medoids (no STM)
+    defaults: {consolidate_every: 5000, split_min_size: 6, match_rows: medoid}
+    orders: [tracklet]
+  ours_no_split:                      # ablation: the split never fires
+    impl: ours
+    label: no identity split
+    defaults: {consolidate_every: 5000, split_min_size: 6, split_variance_threshold: 10.0}
+    orders: [tracklet]
+
+# Where download.sh gets the benchmarks. Market-1501 and MARS are "for research only, do not
+# distribute": each user takes them from the authors' project page. Put the archive links of that
+# page in `archives` to have them downloaded and unpacked into `unpack_into` (under
+# paths.benchmarks); empty: download them by hand as `how` says. DukeMTMC-VideoReID is withdrawn
+# and only checked for.
+download:
+  market1501:
+    archives:                         # Market-1501-v15.09.15.zip (Google Drive)
+      - https://drive.google.com/file/d/0B8-rUzbwVRk0c054eEozWG9COHM/view?resourcekey=0-8nyl7K9_x37HlQm34MmrYQ
+    unpack_into: ""                   # the archive holds the folder Market-1501-v15.09.15/
+    how: >-
+      The automatic download failed. Download Market-1501-v15.09.15.zip from the authors'
+      project page (https://zheng-lab-anu.github.io/Project/project_reid.html; their terms of
+      use apply) and unpack it into
+      data/benchmarks/, giving data/benchmarks/Market-1501-v15.09.15/bounding_box_train/ and
+      bounding_box_test/.
+  mars:
+    archives: []                      # none: the authors distribute it from their page only
+    unpack_into: Mars                 # the archives hold bbox_train/ and bbox_test/
+    how: >-
+      MARS is not downloaded automatically. Download bbox_train.zip and bbox_test.zip from the
+      authors' project page (https://zheng-lab-anu.github.io/Project/project_mars.html; their terms
+      of use apply) and unpack both into data/benchmarks/Mars/, giving
+      data/benchmarks/Mars/bbox_train/ (509914 images) and bbox_test/ (681089 images).
+  duke_video:
+    check_only: true
+    how: >-
+      DukeMTMC-VideoReID is not downloaded: its authors withdrew it together with DukeMTMC, and
+      this repository does not point to copies. If you hold a copy obtained under the original
+      terms, place it as data/benchmarks/DukeMTMC-VideoReID/train/ and gallery/
+      (<split>/<person>/<tracklet>/*.jpg); otherwise run without it
+      (--benchmarks market1501,mars).
+
+# Feature extraction: OsNet (MSMT17) descriptors and keypoint-RCNN keypoints per frame; a GPU is
+# used when available.
+extract:
+  min_size: 256                       # keypoint-RCNN input size
+  batch_size: 32

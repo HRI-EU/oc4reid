@@ -1,0 +1,124 @@
+# The parameter grids of the sweep (scripts/sweep.sh): per method and stream order, the settings
+# run on the training splits (seed 0). The selection then picks, for each held-out benchmark, the
+# setting with the highest sum of pairwise F1 on the two other training splits (leave one
+# benchmark out) and writes it to out/sweep/selected.yaml.
+#
+# A grid is the product of the following (a list of grids is their union):
+#   variants:   settings that change together, each against the method's defaults
+#               (config/config.yaml, methods.<m>.defaults); `{}` is the defaults themselves;
+#   vary:       one parameter at a time around the defaults (shorthand for more variants);
+#   thresholds: settings that are swept as pairs (the self-adaptive gallery's tau and epsilon);
+#   cross:      parameters crossed with everything above (the threshold of every method).
+# A method or order missing here is not swept.
+#
+# The rules (paper, Section 5): every threshold covers at least 0.60 to 0.85; the other parameters
+# vary one at a time around their published values, each crossed with the threshold; the number K
+# of observations kept per identity is capped (50 exemplar set, 200 last-K mean) and an update
+# step stays at or above its published value, so each method works as designed; a range was
+# extended where its end was selected.
+
+ours:
+  tracklet:                           # the threshold alone, then each other value around it
+    - cross: {tau_assign: [0.60, 0.65, 0.70, 0.75, 0.80, 0.85]}
+    - vary:
+        consolidate_every: [1000, 2500, 10000, 20000]
+        split_min_size: [2, 3, 4, 10, 20]
+      cross: {tau_assign: [0.70, 0.75, 0.80, 0.85]}
+  random:
+    - cross: {tau_assign: [0.60, 0.65]}
+    - cross:
+        consolidate_every: [1000, 5000, 10000]
+        split_min_size: [3, 6]
+        tau_assign: [0.70, 0.75, 0.80, 0.85]
+    - variants: [{split_min_size: 2}]
+      cross: {tau_assign: [0.70, 0.75, 0.80, 0.85]}
+
+self_adaptive:
+  tracklet:
+    variants:
+      - {}
+      - {l: 3, dbscan_min_samples: 3}
+      - {l: 9, dbscan_min_samples: 5}
+      - {l: 20, dbscan_min_samples: 5}
+      - {m: 20}
+      - {m: 100}
+      - {upsilon: 0.05}
+      - {upsilon: 0.2}
+      - {alpha: 0.05}
+      - {alpha: 0.2}
+      - {k: 1}
+      - {k: 5}
+    thresholds:                       # (tau = Eq. 3 ratio, epsilon = initialisation threshold)
+      - {tau: 3.0, epsilon: 0.80}
+      - {tau: 2.0, epsilon: 0.85}
+  random:
+    variants: [{}, {alpha: 0.2}, {l: 3, dbscan_min_samples: 3}, {upsilon: 0.05}]
+    thresholds:
+      - {tau: 3.0, epsilon: 0.80}
+      - {tau: 2.0, epsilon: 0.85}
+      - {tau: 2.0, epsilon: 0.80}
+      - {tau: 3.0, epsilon: 0.85}
+
+running_mean:
+  tracklet: &mean
+    cross: {tau_assign: [0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90]}
+  random: *mean
+
+exemplar_set:
+  tracklet: &exemplar
+    cross:
+      buffer_k: [1, 5, 10, 20, 50]
+      tau_assign: [0.60, 0.65, 0.70, 0.75, 0.80, 0.85]
+  random: *exemplar
+
+multi_prototype:
+  tracklet:
+    vary:                             # published values in methods/multi_prototype.py (DEFAULTS)
+      max_prototypes: [1, 8]
+      queue_size: [2, 25]
+      eta_L: [0.5, 0.95]
+      eta_S: [0.05, 0.6]
+      eta_max: [0.4]                  # not below the published 0.10
+      tau_a: [0.15, 0.5]
+      kappa_a: [0.02, 0.1]
+      delta_adv: [0.0, 0.2]
+      tau_gap: [0.0, 0.3]
+      tau_spawn: [0.05, 0.1, 0.4]
+      tau_merge: [0.02, 0.2]
+      a_freq: [0.0, 1.0]
+      a_idle: [0.0, 1.0]
+    cross: {tau_assign: [0.60, 0.65, 0.70, 0.75, 0.80, 0.85]}
+  random:                             # the parameter the tracklet-order selection moved
+    vary: {tau_spawn: [0.05, 0.1, 0.4]}
+    cross: {tau_assign: [0.60, 0.65, 0.70, 0.75, 0.80, 0.85]}
+
+ema_template:
+  tracklet: &ema
+    cross:
+      ema_alpha: [0.1, 0.3, 0.5, 0.7, 0.9]   # update step 1 - alpha at or above the published 0.1
+      tau_assign: [0.60, 0.65, 0.70, 0.75, 0.80, 0.85]
+  random: *ema
+
+last_k_mean:
+  tracklet: &lastk
+    cross:
+      buffer_k: [10, 20, 50, 100, 200]
+      tau_assign: [0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90]
+  random: *lastk
+
+all_observations:                     # reference row; a run grows with the square of the stream
+  tracklet:                           # (MARS train: hours per setting), so only around the pick
+    cross: {tau_assign: [0.75, 0.80, 0.85]}
+  random:                             # the paper transferred the tracklet-order pick
+    cross: {tau_assign: [0.80]}
+
+ours_no_ltm:
+  tracklet:
+    cross: {tau_assign: [0.65, 0.70, 0.75, 0.80, 0.85]}
+ours_no_stm:
+  tracklet:
+    vary: {split_min_size: [2]}
+    cross: {tau_assign: [0.65, 0.70, 0.75, 0.80, 0.85]}
+ours_no_split:
+  tracklet:
+    cross: {tau_assign: [0.65, 0.70, 0.75, 0.80, 0.85]}

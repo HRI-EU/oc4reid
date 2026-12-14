@@ -1,0 +1,61 @@
+[project]
+name = "oc4reid"
+version = "0.1.0"
+description = "Open-world person re-identification as online clustering: the experiments of the paper, from download to tables and figures"
+readme = "README.md"
+authors = [
+    { name = "Joerg Deigmoeller" },
+    { name = "Pavel Smirnov" },
+    { name = "Julian Eggert" },
+]
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "numpy>=2",
+    "scipy>=1.13",
+    "scikit-learn>=1.5",
+    "threadpoolctl>=3",
+    "ruamel.yaml>=0.18",
+    # Feature extraction (`oc4reid extract`) and the model downloads. Imported lazily: the
+    # methods, the sweep and the tests never load torch.
+    "torch>=2.4",
+    "torchvision",
+    "torchreid==0.2.5",
+    "pillow",
+    "opencv-python-headless",
+    "gdown>=5",
+    "tensorboard",  # torchreid imports it at module load
+    "matplotlib>=3.8",  # the figures (`oc4reid report`)
+]
+
+[project.scripts]
+oc4reid = "oc4reid:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/oc4reid"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/oc4reid", "config", "README.md", "LICENSE", "pyproject.toml"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "ruff>=0.16.5",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+docstring-code-format = false
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
